@@ -1,0 +1,29 @@
+# dsm-mcp — recommended to run on the .104 docker host (a SEPARATE box from the
+# NAS), so it can still report on / restart Synology containers even if the NAS
+# itself is struggling. It reaches DSM at .112:5000 over the LAN via DSM_URL.
+# (You can also run it on the Synology's own Container Manager if you prefer.)
+#
+#   1. cp config.example.env .env  &&  edit .env  (service account + strong MCP_AUTH_TOKEN)
+#   2. docker compose up -d --build
+#   3. Verify:  docker logs dsm-mcp   (should start cleanly; auth happens on first tool call)
+
+services:
+  dsm-mcp:
+    build: .
+    container_name: dsm-mcp
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      # localhost-only; the Cloudflare Tunnel is what exposes it.
+      - "127.0.0.1:8788:8788"
+
+  # --- Optional dedicated tunnel (or add a hostname to your existing one) -----
+  # cloudflared:
+  #   image: cloudflare/cloudflared:latest
+  #   container_name: dsm-mcp-tunnel
+  #   restart: unless-stopped
+  #   command: tunnel --no-autoupdate run
+  #   environment:
+  #     - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
+  #   depends_on:
+  #     - dsm-mcp
