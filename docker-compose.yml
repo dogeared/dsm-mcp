@@ -15,7 +15,7 @@ services:
     env_file: .env
     ports:
       # localhost-only; the Cloudflare Tunnel is what exposes it.
-      - "127.0.0.1:8788:8788"
+      - 8788:8788
 
   # --- Optional dedicated tunnel (or add a hostname to your existing one) -----
   # cloudflared:
