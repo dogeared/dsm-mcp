@@ -27,9 +27,6 @@ leaves the server.
                                                      └──────────────┘
 ```
 
-Companion to [arr-mcp](https://github.com/dogeared/arr-mcp): same shape (Python,
-streamable HTTP, bearer auth) on a different default port (8788).
-
 ## Contents
 
 - [Features](#features)
