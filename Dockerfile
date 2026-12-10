@@ -5,7 +5,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY dsm_client.py config.py server.py ./
+COPY pyproject.toml dsm_client.py config.py server.py version.py ./
 
 RUN useradd -m app && chown -R app /app
 USER app
