@@ -4,8 +4,7 @@ A [Model Context Protocol](https://modelcontextprotocol.io) server for Synology
 **DSM** and **Container Manager**. It lets an MCP client (Claude) inspect the NAS
 and manage its containers directly over the Synology Web API — no browser, and no
 per-request DSM login/2FA. The server logs in once with a dedicated service
-account and keeps the session alive itself, which is effectively the
-"non-expiring session" you wanted: Claude never re-authenticates.
+account and keeps the session alive itself, so the MCP client never re-authenticates.
 
 Companion to `arr-mcp`. Same shape (Python, streamable-HTTP, bearer auth), a
 different port (8788), and a Synology-specific client.
@@ -20,7 +19,8 @@ different port (8788), and a Synology-specific client.
 
 `*` = write action (start/stop/restart a container). `dsm_raw_call` can invoke
 any DSM method, including writes — it's the escape hatch for the parts of DSM's
-API that vary by version.
+API that vary by version, so it is **only registered when
+`DSM_ENABLE_RAW_CALL=true`**.
 
 ### About DSM's API (read this)
 
@@ -37,7 +37,7 @@ can't be worked around live.
 
 Don't point this at your main admin. In DSM:
 
-1. **Control Panel → User & Group → Create** a user, e.g. `claude-svc`.
+1. **Control Panel → User & Group → Create** a user, e.g. `mcp-svc`.
 2. Grant only what's needed: **Container Manager** app permission, and read of
    system/storage. Keep it out of `administrators` if your DSM version allows the
    Docker API without admin; if it requires admin, prefer a separate admin-group
@@ -73,8 +73,8 @@ python server.py
 
 Endpoint: `https://<your-hostname>/mcp`. Same as arr-mcp:
 
-1. Tunnel it (dedicated `cloudflared`, or a hostname on your existing Jellyfin
-   tunnel → `http://dsm-mcp:8788`), ideally behind **Cloudflare Access**.
+1. Tunnel it (dedicated `cloudflared`, or a hostname on a tunnel you
+   already run → `http://dsm-mcp:8788`), ideally behind **Cloudflare Access**.
 2. Claude → Settings → Connectors → custom connector → the `/mcp` URL, with
    `Authorization: Bearer <MCP_AUTH_TOKEN>`.
 
@@ -87,8 +87,12 @@ Endpoint: `https://<your-hostname>/mcp`. Same as arr-mcp:
 - Credentials live only in `.env` (git/docker-ignored). The MCP client never sees
   them — it only sees tool results.
 - No account-deletion, no DSM settings-mutation, no volume/pool destructive tools
-  are exposed. `dsm_raw_call` is powerful by design; treat the endpoint's auth
-  accordingly.
+  are exposed. `dsm_raw_call` is powerful by design, so it is off unless you set
+  `DSM_ENABLE_RAW_CALL=true`.
+- `MCP_AUTH_TOKEN` is required: with it empty the server refuses to start
+  (`MCP_ALLOW_UNAUTHENTICATED=true` overrides that for local development only).
+- Prefer `https://…:5001` for `DSM_URL`; over plain HTTP the service-account
+  password crosses your LAN unencrypted.
 
 ## Files
 
