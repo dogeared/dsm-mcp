@@ -23,6 +23,7 @@ from typing import Any, Optional
 from mcp.server.fastmcp import FastMCP
 
 import config
+from version import __version__
 
 mcp = FastMCP("dsm-mcp")
 
@@ -60,9 +61,10 @@ def _brief_container(c: dict) -> dict:
 # ============================================================================
 @mcp.tool()
 async def dsm_health() -> dict:
-    """Confirm DSM is reachable and the service account can authenticate."""
+    """Confirm DSM is reachable and the service account can authenticate.
+    Also reports this server's own version under `dsm_mcp_version`."""
     ok = await _client().ping()
-    return {"dsm": "up" if ok else "DOWN"}
+    return {"dsm": "up" if ok else "DOWN", "dsm_mcp_version": __version__}
 
 
 @mcp.tool()
@@ -240,4 +242,5 @@ if __name__ == "__main__":
             "WARNING: MCP_ALLOW_UNAUTHENTICATED=true and MCP_AUTH_TOKEN is empty — "
             "the endpoint is UNAUTHENTICATED. Never expose it beyond localhost."
         )
+    print(f"dsm-mcp {__version__} listening on {config.HOST}:{config.PORT}")
     uvicorn.run(app, host=config.HOST, port=config.PORT)
