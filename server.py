@@ -10,9 +10,12 @@ Transport: streamable HTTP. Auth: bearer token (config.MCP_AUTH_TOKEN).
 DSM's Web API is version- and model-dependent. Every tool is a thin wrapper
 over the generic client, and `dsm_api_discover` + `dsm_raw_call` are included as
 escape hatches so you can inspect and call anything your DSM actually exposes if
-a specific wrapper's params don't match your DSM version.
+a specific wrapper's params don't match your DSM version. `dsm_raw_call` can reach
+write/destructive methods, so it is opt-in (DSM_ENABLE_RAW_CALL=true).
 """
 from __future__ import annotations
+
+import hmac
 
 import json
 from typing import Any, Optional
@@ -74,19 +77,23 @@ async def dsm_api_discover(query: str = "all") -> Any:
     )
 
 
-@mcp.tool()
 async def dsm_raw_call(
     api: str, method: str, version: Optional[int] = None, params_json: str = "{}"
 ) -> Any:
     """Escape hatch: call ANY DSM API method directly. `params_json` is a JSON
     object of extra params. Handles auth automatically. Use for endpoints without
     a dedicated tool, or when a wrapper's params don't fit your DSM version.
-    CAUTION: can invoke write/destructive methods — you choose the api+method."""
+    CAUTION: can invoke write/destructive methods — you choose the api+method.
+    Only available when the server runs with DSM_ENABLE_RAW_CALL=true."""
     try:
         params = json.loads(params_json) if params_json else {}
     except json.JSONDecodeError as e:
         raise ValueError(f"params_json is not valid JSON: {e}")
     return await _client().call(api, method, version=version, params=params)
+
+
+if config.DSM_ENABLE_RAW_CALL:
+    mcp.tool()(dsm_raw_call)
 
 
 # ============================================================================
@@ -165,39 +172,72 @@ async def dsm_docker_projects() -> Any:
 
 # --- ASGI app with bearer auth ----------------------------------------------
 class _BearerAuth:
-    def __init__(self, app, token: str) -> None:
+    """Minimal pure-ASGI middleware: require `Authorization: Bearer <token>` on
+    every HTTP request (pure ASGI so it doesn't interfere with streamable-HTTP /
+    SSE responses).
+
+    Fails CLOSED: with no token configured every request gets a 401, unless
+    `allow_unauthenticated` is set explicitly (MCP_ALLOW_UNAUTHENTICATED=true).
+    The token comparison is constant-time.
+    """
+
+    def __init__(self, app, token: str, allow_unauthenticated: bool = False) -> None:
         self.app = app
-        self.token = token
+        self.expected = f"Bearer {token}".encode() if token else None
+        self.allow_unauthenticated = allow_unauthenticated
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or not self.token:
+        if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        if self.expected is None:
+            if self.allow_unauthenticated:
+                await self.app(scope, receive, send)
+                return
+            await self._reject(send)
+            return
         headers = dict(scope.get("headers") or [])
-        auth = headers.get(b"authorization", b"").decode()
-        if auth != f"Bearer {self.token}":
-            await send(
-                {
-                    "type": "http.response.start",
-                    "status": 401,
-                    "headers": [(b"content-type", b"text/plain")],
-                }
-            )
-            await send({"type": "http.response.body", "body": b"Unauthorized"})
+        auth = headers.get(b"authorization", b"")
+        if not hmac.compare_digest(auth, self.expected):
+            await self._reject(send)
             return
         await self.app(scope, receive, send)
 
+    @staticmethod
+    async def _reject(send) -> None:
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 401,
+                "headers": [
+                    (b"content-type", b"text/plain"),
+                    (b"www-authenticate", b"Bearer"),
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": b"Unauthorized"})
 
-app = _BearerAuth(mcp.streamable_http_app(), config.MCP_AUTH_TOKEN)
+
+app = _BearerAuth(
+    mcp.streamable_http_app(), config.MCP_AUTH_TOKEN, config.MCP_ALLOW_UNAUTHENTICATED
+)
 
 
 if __name__ == "__main__":
+    import sys
+
     import uvicorn
 
     if not config.MCP_AUTH_TOKEN:
+        if not config.MCP_ALLOW_UNAUTHENTICATED:
+            sys.exit(
+                "ERROR: MCP_AUTH_TOKEN is empty. Set a long random token, e.g.\n"
+                "  python3 -c \"import secrets; print(secrets.token_urlsafe(48))\"\n"
+                "or, ONLY for local development on a trusted machine, set "
+                "MCP_ALLOW_UNAUTHENTICATED=true."
+            )
         print(
-            "WARNING: MCP_AUTH_TOKEN is empty — the endpoint is UNAUTHENTICATED. "
-            "Only run this bound to localhost / a private network, never behind a "
-            "public tunnel without a token."
+            "WARNING: MCP_ALLOW_UNAUTHENTICATED=true and MCP_AUTH_TOKEN is empty — "
+            "the endpoint is UNAUTHENTICATED. Never expose it beyond localhost."
         )
     uvicorn.run(app, host=config.HOST, port=config.PORT)

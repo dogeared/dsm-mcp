@@ -33,5 +33,12 @@ def _build() -> Optional[DSM]:
 DSM_CLIENT = _build()
 
 MCP_AUTH_TOKEN = os.getenv("MCP_AUTH_TOKEN", "").strip()
+# Escape hatch for local development ONLY: serve with no bearer token. Without
+# this, an empty MCP_AUTH_TOKEN makes the server refuse to start (fail closed).
+MCP_ALLOW_UNAUTHENTICATED = _bool("MCP_ALLOW_UNAUTHENTICATED", False)
+
+# dsm_raw_call can invoke ANY DSM API method, including destructive ones. It is
+# only registered as a tool when this is explicitly enabled.
+DSM_ENABLE_RAW_CALL = _bool("DSM_ENABLE_RAW_CALL", False)
 HOST = os.getenv("HOST", "0.0.0.0")
 PORT = int(os.getenv("PORT", "8788"))
