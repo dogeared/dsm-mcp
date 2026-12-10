@@ -2,7 +2,7 @@
 # version.py reads it at runtime; the README version badge reads it from GitHub.
 [project]
 name = "dsm-mcp"
-version = "1.0.0"
+version = "1.1.0"
 description = "MCP server for Synology DSM and Container Manager"
 readme = "README.md"
 license = "MIT"
@@ -19,3 +19,10 @@ pythonpath = ["."]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-p no:cacheprovider"
+
+[tool.coverage.run]
+source = ["."]
+omit = ["tests/*"]
+
+[tool.coverage.report]
+show_missing = true

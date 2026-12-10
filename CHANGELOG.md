@@ -11,6 +11,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-10
+
+### Added
+- Test coverage badge in the README. CI computes coverage (excluding `tests/`)
+  on every push to `main` and publishes it as a shields.io endpoint JSON on the
+  `badges` branch.
+
 ## [1.0.0] - 2026-12-10
 
 First versioned release. Everything before this was unversioned development.
@@ -42,5 +49,6 @@ First versioned release. Everything before this was unversioned development.
 - The compose file's comment said the port was localhost-only while it was
   published on every interface; the comment now matches the behavior.
 
-[Unreleased]: https://github.com/dogeared/dsm-mcp/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/dogeared/dsm-mcp/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/dogeared/dsm-mcp/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/dogeared/dsm-mcp/releases/tag/v1.0.0
